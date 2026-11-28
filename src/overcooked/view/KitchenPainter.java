@@ -2,17 +2,15 @@ package overcooked.view;
 
 import static overcooked.view.Theme.TILE;
 
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.Line2D;
-import java.awt.geom.Path2D;
-import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
+import overcooked.model.Direction;
 import overcooked.model.GameWorld;
 import overcooked.model.KitchenMap;
 import overcooked.model.Player;
@@ -22,17 +20,43 @@ import overcooked.model.item.Item;
 import overcooked.model.item.Stage;
 import overcooked.model.station.Station;
 import overcooked.model.station.StationKind;
+import overcooked.view.pixel.PixelFont;
+import overcooked.view.pixel.Pixels;
+import overcooked.view.pixel.Sprite;
 
-/** Vẽ khu bếp: sàn, quầy, đồ trên quầy, đầu bếp, thanh tiến độ. */
+/** Vẽ các quầy, đồ trên quầy, đầu bếp và thanh tiến độ (toạ độ tính trong khu bếp). */
 final class KitchenPainter {
+
+    /** Trạng thái hoạt ảnh của một đầu bếp. */
+    private static final class Walk {
+        double x;
+        double y;
+        double time;
+    }
+
+    private final Map<Player, Walk> walks = new IdentityHashMap<>();
+
+    /** Suy ra ai đang bước đi bằng cách so vị trí giữa hai khung hình. */
+    void update(double dt, GameWorld world) {
+        for (Player player : world.getPlayers()) {
+            Walk walk = walks.computeIfAbsent(player, p -> new Walk());
+            boolean moved = Math.abs(player.getX() - walk.x) + Math.abs(player.getY() - walk.y) > 1e-3;
+            walk.time = moved ? walk.time + dt : 0;
+            walk.x = player.getX();
+            walk.y = player.getY();
+        }
+    }
 
     void paint(Graphics2D g, GameWorld world, double clock) {
         KitchenMap map = world.getMap();
-        paintFloor(g, map);
+        int decoration = 0;
         for (Station station : map.getStations()) {
             paintStation(g, station, clock);
+            if (station.kind() == StationKind.COUNTER && !reachable(map, station)) {
+                paintDecoration(g, station, decoration++, clock);
+            }
         }
-        paintTargets(g, world);
+        paintTargets(g, world, clock);
 
         List<Player> players = world.getPlayers();
         List<Player> backToFront = new ArrayList<>(players);
@@ -40,294 +64,246 @@ final class KitchenPainter {
         for (Player player : backToFront) {
             paintPlayer(g, player, players.indexOf(player), clock);
         }
-        // vẽ sau cùng để không bị quầy hay đầu bếp che mất
+        // vẽ sau cùng để không bị đầu bếp che mất
         for (Station station : map.getStations()) {
             paintStatus(g, station, clock);
         }
     }
 
-    private void paintFloor(Graphics2D g, KitchenMap map) {
-        for (int row = 0; row < map.getRows(); row++) {
-            for (int col = 0; col < map.getCols(); col++) {
-                g.setColor((row + col) % 2 == 0 ? Theme.FLOOR_A : Theme.FLOOR_B);
-                g.fillRect(col * TILE, row * TILE, TILE, TILE);
-            }
-        }
-    }
+    // ---------- quầy ----------
 
     private void paintStation(Graphics2D g, Station station, double clock) {
         int x = station.getCol() * TILE;
         int y = station.getRow() * TILE;
-        double cx = x + TILE / 2.0;
-        double cy = y + TILE / 2.0;
-
-        g.setColor(Theme.COUNTER_EDGE);
-        g.fill(new RoundRectangle2D.Double(x + 1, y + 1, TILE - 2, TILE - 2, 12, 12));
-        g.setColor(Theme.COUNTER_TOP);
-        g.fill(new RoundRectangle2D.Double(x + 3, y + 3, TILE - 6, TILE - 11, 10, 10));
+        paintCounter(g, x, y);
 
         switch (station.kind()) {
             case CRATE -> paintCrate(g, station.supplies(), x, y);
             case CHOPPING -> paintBoard(g, x, y, station.getItem() == null);
-            case STOVE -> paintStove(g, station.getItem() != null, cx, cy, x, y, clock);
-            case PLATES -> paintPlateStack(g, cx, cy);
+            case STOVE -> paintStove(g, x, y, station.getItem() != null, clock);
+            case PLATES -> {
+                for (int i = 0; i < 3; i++) {
+                    Sprites.PLATE.draw(g, x + 3, y + 10 - i * 3);
+                }
+            }
             case DELIVERY -> paintDelivery(g, x, y, clock);
-            case TRASH -> paintTrash(g, cx, cy);
+            case TRASH -> Sprites.TRASH.draw(g, x + 5, y + 4);
             case COUNTER -> {
             }
         }
         if (station.getItem() != null) {
-            ItemPainter.paint(g, station.getItem(), cx, cy - 4, TILE * 0.52);
+            ItemPainter.paint(g, station.getItem(), x + 12, y + 9);
         }
+    }
+
+    private void paintCounter(Graphics2D g, int x, int y) {
+        Pixels.fill(g, Theme.INK, x, y, TILE, TILE);
+        Pixels.fill(g, 0xC98D55, x + 1, y + 1, 22, 17);
+        Pixels.fill(g, 0xE5B077, x + 1, y + 1, 22, 2);
+        Pixels.fill(g, 0xB87C48, x + 1, y + 8, 22, 1);
+        Pixels.fill(g, 0xB87C48, x + 1, y + 14, 22, 1);
+        Pixels.fill(g, 0x8F5A36, x + 1, y + 18, 22, 5);
+        Pixels.fill(g, 0x6E4229, x + 1, y + 22, 22, 1);
+        Pixels.fill(g, 0xE5B077, x + 10, y + 20, 4, 1);
     }
 
     private void paintCrate(Graphics2D g, IngredientType type, int x, int y) {
-        g.setColor(new Color(0x7A4E2B));
-        g.fillRoundRect(x + 6, y + 5, TILE - 12, TILE - 14, 8, 8);
-        g.setColor(new Color(0xA9743F));
-        g.setStroke(new BasicStroke(5f));
-        g.drawRoundRect(x + 9, y + 8, TILE - 18, TILE - 20, 6, 6);
-        ItemPainter.paintIngredient(g, new IngredientKey(type, Stage.RAW), x + TILE / 2.0, y + TILE * 0.4, TILE * 0.46);
-        g.setColor(new Color(0, 0, 0, 170));
-        g.fillRoundRect(x + 5, y + TILE - 24, TILE - 10, 18, 8, 8);
-        g.setColor(Color.WHITE);
-        g.setFont(Theme.font(12));
-        Theme.centerText(g, type.label(), x + TILE / 2.0, y + TILE - 11);
+        Pixels.panel(g, x + 2, y + 2, 20, 18, 0x7A4A2C, 0x2A1B2E);
+        Pixels.fill(g, 0xB9803F, x + 3, y + 3, 18, 2);
+        Pixels.fill(g, 0xB9803F, x + 3, y + 17, 18, 2);
+        Pixels.fill(g, 0xB9803F, x + 3, y + 3, 2, 16);
+        Pixels.fill(g, 0xB9803F, x + 19, y + 3, 2, 16);
+        ItemPainter.sprite(new IngredientKey(type, Stage.RAW)).drawCentered(g, x + 12, y + 11);
+        Pixels.fill(g, 0xFFD447, x + 4, y + 4, 1, 1);
+        Pixels.fill(g, 0xFFD447, x + 19, y + 4, 1, 1);
     }
 
     private void paintBoard(Graphics2D g, int x, int y, boolean empty) {
-        g.setColor(new Color(0xF2D9A6));
-        g.fillRoundRect(x + 9, y + 12, TILE - 18, TILE - 28, 10, 10);
-        g.setColor(new Color(0xC9A56B));
-        g.setStroke(new BasicStroke(2f));
-        g.drawRoundRect(x + 9, y + 12, TILE - 18, TILE - 28, 10, 10);
-        // con dao: nằm giữa khi thớt trống, dạt sang mép khi có đồ
-        double kx = empty ? x + TILE * 0.52 : x + TILE * 0.8;
-        g.setColor(new Color(0xB8C2CC));
-        g.fill(new RoundRectangle2D.Double(kx - 5, y + 14, 10, 26, 8, 8));
-        g.setColor(new Color(0x3A2A20));
-        g.fill(new RoundRectangle2D.Double(kx - 4, y + 38, 8, 18, 4, 4));
-    }
-
-    private void paintStove(Graphics2D g, boolean busy, double cx, double cy, int x, int y, double clock) {
-        g.setColor(new Color(0x4A4E57));
-        g.fillRoundRect(x + 4, y + 4, TILE - 8, TILE - 12, 10, 10);
-        g.setColor(new Color(0x1E2025));
-        g.fill(new Ellipse2D.Double(cx - 25, cy - 29, 50, 50));
-        if (busy) {
-            double pulse = 2 * Math.sin(clock * 12);
-            g.setColor(new Color(0xFF7A1A));
-            g.fill(new Ellipse2D.Double(cx - 23 - pulse / 2, cy - 27 - pulse / 2, 46 + pulse, 46 + pulse));
-            g.setColor(new Color(0x2C2E34));
-            g.fill(new Ellipse2D.Double(cx - 18, cy - 22, 36, 36));
+        Pixels.panel(g, x + 3, y + 3, 18, 14, 0xF6DFAE, 0x6E4229);
+        Pixels.fill(g, 0xE2C183, x + 4, y + 14, 16, 2);
+        if (empty) {
+            Sprites.KNIFE.draw(g, x + 10, y + 4);
         } else {
-            g.setColor(new Color(0x6B707B));
-            g.setStroke(new BasicStroke(3f));
-            g.draw(new Ellipse2D.Double(cx - 17, cy - 21, 34, 34));
-            g.draw(new Ellipse2D.Double(cx - 8, cy - 12, 16, 16));
+            Sprites.KNIFE.draw(g, x + 18, y + 6);
         }
-        g.setColor(new Color(0xE5484D));
-        g.fillOval(x + 16, y + TILE - 20, 8, 8);
-        g.fillOval(x + TILE - 24, y + TILE - 20, 8, 8);
     }
 
-    private void paintPlateStack(Graphics2D g, double cx, double cy) {
-        for (int i = 2; i >= 0; i--) {
-            g.setColor(new Color(0x9FB0BC));
-            g.fill(new Ellipse2D.Double(cx - 26, cy - 22 + i * 7, 52, 36));
-            g.setColor(Color.WHITE);
-            g.fill(new Ellipse2D.Double(cx - 25, cy - 23 + i * 7, 50, 33));
+    private void paintStove(Graphics2D g, int x, int y, boolean busy, double clock) {
+        Pixels.panel(g, x + 1, y + 1, 22, 18, 0x8B91A3, 0x2A1B2E);
+        Pixels.fill(g, 0xC8CCD8, x + 2, y + 2, 20, 1);
+        Pixels.oval(g, new Color(0x2A1B2E), x + 12, y + 10, 8, 7);
+        Pixels.oval(g, new Color(0x45394A), x + 12, y + 10, 5, 4);
+        if (busy) {
+            int frame = (int) (clock * 10);
+            for (int i = 0; i < 12; i++) {
+                double angle = i * Math.PI / 6;
+                int fx = x + 12 + (int) Math.round(Math.cos(angle) * 8);
+                int fy = y + 10 + (int) Math.round(Math.sin(angle) * 7);
+                int height = (i + frame) % 3 + 2;
+                Pixels.fill(g, 0xF28C38, fx - 1, fy - height + 1, 2, height);
+                Pixels.fill(g, 0xFFD447, fx - 1, fy, 1, 1);
+            }
         }
-        g.setColor(new Color(0xC9D3DA));
-        g.setStroke(new BasicStroke(2f));
-        g.draw(new Ellipse2D.Double(cx - 17, cy - 18, 34, 22));
+        // núm vặn ở mặt trước
+        Pixels.fill(g, busy ? Theme.BAD : new Color(0x45394A), x + 5, y + 19, 3, 3);
+        Pixels.fill(g, 0x45394A, x + 16, y + 19, 3, 3);
     }
 
     private void paintDelivery(Graphics2D g, int x, int y, double clock) {
-        g.setColor(new Color(0x2E9E5B));
-        g.fillRect(x + 4, y + 2, TILE - 8, TILE - 4);
-        g.setColor(new Color(255, 255, 255, 200));
-        double shift = (clock * 24) % 12;
-        Path2D arrow = new Path2D.Double();
-        double ax = x + 14 + shift;
-        double ay = y + TILE * 0.4;
-        arrow.moveTo(ax, ay - 7);
-        arrow.lineTo(ax + 18, ay - 7);
-        arrow.lineTo(ax + 18, ay - 15);
-        arrow.lineTo(ax + 34, ay);
-        arrow.lineTo(ax + 18, ay + 15);
-        arrow.lineTo(ax + 18, ay + 7);
-        arrow.lineTo(ax, ay + 7);
-        arrow.closePath();
-        g.fill(arrow);
-        g.setFont(Theme.font(13));
-        Theme.centerText(g, "GIAO", x + TILE / 2.0, y + TILE - 10);
+        Pixels.fill(g, 0x2F7D6E, x + 1, y + 1, 22, 22);
+        int shift = (int) (clock * 10) % 6;
+        for (int i = 0; i < 4; i++) {
+            int ax = x + 2 + i * 6 + shift;
+            for (int k = 0; k < 4; k++) {
+                if (ax + k < x + 22) {
+                    Pixels.fill(g, 0x7FD1B9, ax + k, y + 11 + k, 2, 1);
+                    Pixels.fill(g, 0x7FD1B9, ax + k, y + 18 - k, 2, 1);
+                }
+            }
+        }
+        // mái hiên sọc
+        for (int i = 0; i < 6; i++) {
+            Color stripe = i % 2 == 0 ? Theme.BAD : Theme.CREAM;
+            Pixels.fill(g, stripe, x + i * 4, y, 4, 5);
+            Pixels.fill(g, stripe, x + i * 4 + 1, y + 5, 2, 1);
+        }
+        Sprites.BELL.draw(g, x + 8, y + 6);
     }
 
-    private void paintTrash(Graphics2D g, double cx, double cy) {
-        g.setColor(new Color(0x5C6672));
-        Path2D bin = new Path2D.Double();
-        bin.moveTo(cx - 19, cy - 16);
-        bin.lineTo(cx + 19, cy - 16);
-        bin.lineTo(cx + 14, cy + 24);
-        bin.lineTo(cx - 14, cy + 24);
-        bin.closePath();
-        g.fill(bin);
-        g.setColor(new Color(0x3E4651));
-        g.fill(new RoundRectangle2D.Double(cx - 23, cy - 24, 46, 9, 6, 6));
-        g.fill(new RoundRectangle2D.Double(cx - 7, cy - 29, 14, 7, 4, 4));
-        g.setColor(new Color(0xAEB8C4));
-        g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        for (int i = -1; i <= 1; i++) {
-            g.draw(new Line2D.Double(cx + i * 9, cy - 9, cx + i * 7.5, cy + 16));
+    /** Quầy không ai với tới được thì đem trang trí. */
+    private static boolean reachable(KitchenMap map, Station station) {
+        for (Direction d : Direction.values()) {
+            int col = station.getCol() + d.dx;
+            int row = station.getRow() + d.dy;
+            boolean inside = col >= 0 && row >= 0 && col < map.getCols() && row < map.getRows();
+            if (inside && map.stationAt(col, row) == null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void paintDecoration(Graphics2D g, Station station, int index, double clock) {
+        int x = station.getCol() * TILE;
+        int y = station.getRow() * TILE;
+        Sprite[] decorations = {Sprites.PLANT, Sprites.BANANA_BUNCH, Sprites.CAT,
+            Sprites.PLANT, Sprites.VASE, Sprites.CAKE};
+        Sprite sprite = decorations[index % decorations.length];
+        int breathe = sprite == Sprites.CAT && Math.sin(clock * 2) > 0 ? 1 : 0;
+        sprite.draw(g, x + 12 - sprite.width() / 2, y + 17 - sprite.height() + breathe);
+        if (sprite == Sprites.CAT) {
+            int rise = (int) (clock * 5) % 10;
+            PixelFont.draw(g, "z", x - 2 + rise / 3, y + 6 - rise, Theme.INK);
         }
     }
 
-    /** Viền màu quanh quầy mà mỗi người đang nhắm tới. */
-    private void paintTargets(Graphics2D g, GameWorld world) {
+    // ---------- người chơi ----------
+
+    /** Bốn góc ngoặc quanh quầy mà mỗi người đang nhắm tới. */
+    private void paintTargets(Graphics2D g, GameWorld world, double clock) {
         List<Player> players = world.getPlayers();
+        int pulse = Math.sin(clock * 8) > 0 ? 0 : 1;
         for (int i = 0; i < players.size(); i++) {
             Station target = players.get(i).targetStation(world.getMap());
             if (target == null) {
                 continue;
             }
-            g.setColor(Theme.PLAYER_COLORS[i]);
-            g.setStroke(new BasicStroke(4f));
-            g.drawRoundRect(target.getCol() * TILE + 3, target.getRow() * TILE + 3, TILE - 6, TILE - 6, 12, 12);
+            int x0 = target.getCol() * TILE + pulse;
+            int y0 = target.getRow() * TILE + pulse;
+            int size = TILE - 2 * pulse;
+            corner(g, Theme.PLAYER_COLORS[i], x0, y0, 1, 1);
+            corner(g, Theme.PLAYER_COLORS[i], x0 + size - 1, y0, -1, 1);
+            corner(g, Theme.PLAYER_COLORS[i], x0, y0 + size - 1, 1, -1);
+            corner(g, Theme.PLAYER_COLORS[i], x0 + size - 1, y0 + size - 1, -1, -1);
+        }
+    }
+
+    private void corner(Graphics2D g, Color color, int x, int y, int dx, int dy) {
+        for (int i = 0; i < 6; i++) {
+            Pixels.fill(g, color, x + i * dx, y, 1, 1);
+            Pixels.fill(g, color, x, y + i * dy, 1, 1);
+            Pixels.fill(g, color, x + i * dx, y + dy, 1, 1);
+            Pixels.fill(g, color, x + dx, y + i * dy, 1, 1);
         }
     }
 
     private void paintPlayer(Graphics2D g, Player player, int index, double clock) {
-        double cx = player.getX() * TILE;
-        double cy = player.getY() * TILE;
-        int dx = player.getFacing().dx;
-        int dy = player.getFacing().dy;
-        Color color = Theme.PLAYER_COLORS[index];
+        int px = (int) Math.round(player.getX() * TILE);
+        int py = (int) Math.round(player.getY() * TILE);
+        Direction facing = player.getFacing();
+        Walk walk = walks.get(player);
+        int frame = walk == null ? 0 : (int) (walk.time * 9) % 4;
+        Sprites.Chef chef = Sprites.CHEFS[index];
+        Sprite[] frames = switch (facing) {
+            case UP -> chef.up;
+            case DOWN -> chef.down;
+            case LEFT -> chef.left;
+            case RIGHT -> chef.right;
+        };
 
-        g.setColor(new Color(0, 0, 0, 50));
-        g.fill(new Ellipse2D.Double(cx - 23, cy + 8, 46, 18));
+        Pixels.oval(g, new Color(0, 0, 0, 60), px, py + 7, 8, 2);
+        int bob = player.isWorking() && Math.sin(clock * 20) > 0 ? 1 : 0;
 
-        if (player.getHeld() != null && dy < 0) {
-            paintHeld(g, player.getHeld(), cx, cy, dx, dy); // quay lưng: đồ nằm phía sau
+        Item held = player.getHeld();
+        if (held != null && facing == Direction.UP) {
+            paintHeld(g, held, px, py, facing); // quay lưng: đồ nằm phía sau
         }
-
-        g.setColor(color);
-        g.fill(new Ellipse2D.Double(cx - 22, cy - 12, 44, 36));
-        g.setColor(color.darker());
-        g.setStroke(new BasicStroke(2f));
-        g.draw(new Ellipse2D.Double(cx - 22, cy - 12, 44, 36));
-
-        // đầu
-        g.setColor(new Color(0xF5C9A0));
-        g.fill(new Ellipse2D.Double(cx - 15, cy - 27, 30, 29));
-        if (dy >= 0) {
-            g.setColor(Theme.INK);
-            g.fill(new Ellipse2D.Double(cx - 8 + dx * 6, cy - 14, 4.5, 6));
-            g.fill(new Ellipse2D.Double(cx + 4 + dx * 6, cy - 14, 4.5, 6));
-        }
-        // mũ đầu bếp
-        g.setColor(Color.WHITE);
-        g.fill(new Ellipse2D.Double(cx - 19, cy - 45, 20, 18));
-        g.fill(new Ellipse2D.Double(cx - 10, cy - 50, 20, 20));
-        g.fill(new Ellipse2D.Double(cx - 1, cy - 45, 20, 18));
-        g.fill(new RoundRectangle2D.Double(cx - 13, cy - 36, 26, 14, 6, 6));
-        g.setColor(new Color(0xC9D3DA));
-        g.draw(new Line2D.Double(cx - 12, cy - 25, cx + 12, cy - 25));
-
-        if (player.getHeld() != null && dy >= 0) {
-            paintHeld(g, player.getHeld(), cx, cy, dx, dy);
+        frames[frame].draw(g, px - 8, py - 14 + bob);
+        if (held != null && facing != Direction.UP) {
+            paintHeld(g, held, px, py, facing);
         }
         if (player.isWorking()) {
-            double bob = Math.abs(Math.sin(clock * 18)) * 8;
-            g.setColor(new Color(0xB8C2CC));
-            g.fill(new RoundRectangle2D.Double(cx + dx * 34 - 4, cy + dy * 30 - 18 - bob, 8, 20, 6, 6));
+            int chop = Math.sin(clock * 20) > 0 ? 0 : 4;
+            Sprites.KNIFE.draw(g, px + facing.dx * 12 - 2, py + facing.dy * 10 - 10 + chop);
         }
 
-        // nhãn P1 / P2 (đặt thấp hơn đồ đang cầm để không bị che)
-        g.setColor(color);
-        g.fillRoundRect((int) cx - 13, (int) cy + 26, 26, 15, 8, 8);
-        g.setColor(Color.WHITE);
-        g.setFont(Theme.font(11));
-        Theme.centerText(g, player.getName(), cx, cy + 38);
-    }
-
-    private void paintHeld(Graphics2D g, Item item, double cx, double cy, int dx, int dy) {
-        double hx = cx + dx * 26;
-        double hy = cy + (dy > 0 ? 14 : dy < 0 ? -34 : 4);
-        ItemPainter.paint(g, item, hx, hy, TILE * 0.4);
-        paintBadges(g, item, cx, cy - 62);
-    }
-
-    /** Dãy biểu tượng nhỏ cho biết trong đĩa đang có gì. */
-    private void paintBadges(Graphics2D g, Item item, double cx, double cy) {
-        List<IngredientKey> keys = item.contents();
-        if (!item.isServable() || keys.isEmpty()) {
-            return;
-        }
-        double step = 19;
-        double x = cx - step * (keys.size() - 1) / 2;
-        for (IngredientKey key : keys) {
-            g.setColor(Color.WHITE);
-            g.fill(new Ellipse2D.Double(x - 10, cy - 10, 20, 20));
-            g.setColor(Theme.INK);
-            g.setStroke(new BasicStroke(1.2f));
-            g.draw(new Ellipse2D.Double(x - 10, cy - 10, 20, 20));
-            ItemPainter.paintIngredient(g, key, x, cy, 15);
-            x += step;
+        Pixels.panel(g, px - 7, py + 9, 15, 11, Theme.PLAYER_COLORS[index].getRGB(), 0x2A1B2E);
+        PixelFont.draw(g, player.getName(), px - 5, py + 11, Theme.CREAM);
+        if (held != null && held.isServable()) {
+            ItemPainter.badges(g, held.contents(), px, py - 25);
         }
     }
+
+    private void paintHeld(Graphics2D g, Item item, int px, int py, Direction facing) {
+        int hx = px + facing.dx * 9;
+        int hy = py + (facing == Direction.DOWN ? 3 : facing == Direction.UP ? -14 : 0);
+        ItemPainter.paint(g, item, hx, hy);
+    }
+
+    // ---------- trạng thái ----------
 
     private void paintStatus(Graphics2D g, Station station, double clock) {
         Item item = station.getItem();
         if (item == null) {
             return;
         }
-        double x = station.getCol() * TILE;
-        double y = station.getRow() * TILE;
-        paintBadges(g, item, x + TILE / 2.0, y + TILE - 12);
+        int x = station.getCol() * TILE;
+        int y = station.getRow() * TILE;
+        if (item.isServable()) {
+            ItemPainter.badges(g, item.contents(), x + 12, y + 17);
+        }
 
         boolean onStove = station.kind() == StationKind.STOVE;
         List<IngredientKey> keys = item.contents();
         Stage stage = keys.isEmpty() ? null : keys.get(0).stage();
-
         if (onStove && stage == Stage.BURNT) {
-            for (int i = 0; i < 3; i++) {
-                double rise = (clock * 30 + i * 14) % 42;
-                g.setColor(new Color(60, 60, 60, (int) (190 - rise * 4)));
-                g.fill(new Ellipse2D.Double(x + 20 + i * 12, y + 30 - rise, 18, 18));
-            }
-            return;
+            return; // khói do Effects lo
         }
 
-        boolean burning = onStove && stage == Stage.COOKED;
+        boolean cooked = onStove && stage == Stage.COOKED;
         double progress = item.progress();
-        if (progress > 0 || burning) {
-            g.setColor(Theme.INK);
-            g.fill(new RoundRectangle2D.Double(x + 7, y + 3, TILE - 14, 11, 8, 8));
-            g.setColor(burning ? Theme.BAD : onStove ? Theme.GOOD : Theme.ACCENT);
-            g.fill(new RoundRectangle2D.Double(x + 9, y + 5, (TILE - 18) * Math.min(1, progress), 7, 5, 5));
+        if (progress > 0 || cooked) {
+            Pixels.panel(g, x + 2, y - 1, 20, 5, 0x45394A, 0x2A1B2E);
+            Color color = cooked ? Theme.BAD : onStove ? Theme.GOOD : Theme.ACCENT;
+            Pixels.fill(g, color, x + 3, y, (int) (18 * Math.min(1, progress)), 3);
         }
-        // chín thì hiện dấu tích; sắp cháy thì dấu chấm than nhấp nháy nhanh dần
-        if (burning) {
-            double speed = progress > 0.55 ? 16 : 0;
-            if (speed == 0) {
-                checkMark(g, x + TILE - 14, y + 24);
-            } else if (Math.sin(clock * speed) > -0.2) {
-                g.setColor(Theme.BAD);
-                g.fill(new Ellipse2D.Double(x + TILE - 26, y + 14, 22, 22));
-                g.setColor(Color.WHITE);
-                g.setFont(Theme.font(16));
-                Theme.centerText(g, "!", x + TILE - 15, y + 31);
+        // chín thì hiện dấu tích; sắp cháy thì dấu chấm than nhấp nháy
+        if (cooked) {
+            if (progress < 0.5) {
+                Sprites.CHECK.draw(g, x + 17, y + 3);
+            } else if (Math.sin(clock * 16) > -0.2) {
+                Sprites.WARNING.draw(g, x + 17, y + 3);
             }
         }
-    }
-
-    private void checkMark(Graphics2D g, double cx, double cy) {
-        g.setColor(Theme.GOOD);
-        g.fill(new Ellipse2D.Double(cx - 11, cy - 11, 22, 22));
-        g.setColor(Color.WHITE);
-        g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.draw(new Line2D.Double(cx - 5, cy, cx - 1, cy + 4));
-        g.draw(new Line2D.Double(cx - 1, cy + 4, cx + 6, cy - 4));
     }
 }

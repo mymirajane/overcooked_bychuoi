@@ -1,111 +1,104 @@
 package overcooked.view;
 
+import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.geom.Path2D;
 
 import overcooked.model.order.Recipe;
 import overcooked.model.order.ScoreBoard;
+import overcooked.view.pixel.PixelFont;
+import overcooked.view.pixel.Pixels;
 
 /** Các màn phủ lên trên: tiêu đề, tạm dừng, kết thúc. */
 final class OverlayPainter {
+    private static final int MID = Theme.WIDTH / 2;
     private final HudPainter hud = new HudPainter();
 
-    void paintTitle(Graphics2D g) {
-        dim(g, 240);
-        double mid = Theme.WIDTH / 2.0;
-        g.setColor(Theme.ACCENT);
-        g.setFont(Theme.font(58));
-        Theme.centerText(g, "OVERCOOKED", mid, 120);
-        g.setColor(Color.WHITE);
-        g.setFont(Theme.font(22));
-        Theme.centerText(g, "by chuoi  ·  2 người chơi chung một bàn phím", mid, 158);
+    void paintTitle(Graphics2D g, double clock) {
+        backdrop(g, clock);
+
+        // logo nhiều lớp
+        PixelFont.centered(g, "OVERCOOKED", MID + 3, 17, Theme.INK, 4);
+        PixelFont.centered(g, "OVERCOOKED", MID, 16, Theme.BAD, 4);
+        PixelFont.centered(g, "OVERCOOKED", MID - 1, 14, Theme.ACCENT, 4);
+        PixelFont.shadowed(g, "BY CHUOI · 2 NGƯỜI 1 BÀN PHÍM", MID, 50, Theme.CREAM, 1);
 
         Recipe[] menu = Recipe.values();
-        int total = menu.length * HudPainter.CARD_WIDTH + (menu.length - 1) * 24;
-        int x = (Theme.WIDTH - total) / 2;
+        int x = 10;
         for (Recipe recipe : menu) {
-            hud.paintCard(g, recipe, -1, x, 196);
-            x += HudPainter.CARD_WIDTH + 24;
+            hud.paintRecipe(g, recipe, x, 64, 96);
+            x += 102;
         }
 
-        controls(g, 0, "NGƯỜI CHƠI 1", new String[] {"Di chuyển:  W A S D", "Cầm / đặt:  E", "Thái:  giữ F"}, 150);
-        controls(g, 1, "NGƯỜI CHƠI 2", new String[] {"Di chuyển:  ↑ ↓ ← →", "Cầm / đặt:  Enter", "Thái:  giữ Shift"}, 510);
+        controls(g, 0, 10, "DI CHUYỂN: W A S D", "CẦM / ĐẶT: E", "THÁI: GIỮ F");
+        controls(g, 1, 163, "DI CHUYỂN: ←↑↓→", "CẦM / ĐẶT: ENTER", "THÁI: GIỮ SHIFT");
 
-        g.setColor(new Color(0xE9DCC3));
-        g.setFont(Theme.font(16));
-        Theme.centerText(g, "P1 lấy và thái nguyên liệu bên trái, chuyền qua bàn giữa.", mid, 524);
-        Theme.centerText(g, "P2 nướng thịt, xếp đĩa và giao món bên phải. Đừng để cháy!", mid, 550);
+        int hop = (int) Math.abs(Math.sin(clock * 4) * 5);
+        Sprites.BANANA_CHEF.drawScaled(g, 14, 192 - hop, 2);
+        Sprites.BANANA_CHEF.mirrored().drawScaled(g, Theme.WIDTH - 50, 192 - (5 - hop), 2);
+        PixelFont.shadowed(g, "P1 SƠ CHẾ · P2 NẤU VÀ GIAO", MID, 200, Theme.CREAM, 1);
+        PixelFont.shadowed(g, "CHUYỀN ĐỒ QUA BÀN GIỮA", MID, 215, Theme.CREAM, 1);
 
-        g.setColor(Theme.ACCENT);
-        g.setFont(Theme.font(26));
-        Theme.centerText(g, "Nhấn ENTER để bắt đầu", mid, 620);
-        g.setColor(new Color(0xBFB4C9));
-        g.setFont(Theme.font(13));
-        Theme.centerText(g, "Nếu phím không ăn, hãy tắt bộ gõ tiếng Việt (Unikey) rồi thử lại.", mid, 656);
+        if (Math.sin(clock * 4) > -0.6) {
+            PixelFont.shadowed(g, "NHẤN ENTER ĐỂ NẤU", MID, 240, Theme.ACCENT, 2);
+        }
+        PixelFont.centered(g, "PHÍM KHÔNG ĂN? HÃY TẮT UNIKEY", MID, 269, Theme.MUTED, 1);
     }
 
-    private void controls(Graphics2D g, int player, String title, String[] lines, int x) {
-        g.setColor(Theme.PLAYER_COLORS[player]);
-        g.fillRoundRect(x, 346, 276, 140, 18, 18);
-        g.setColor(Color.WHITE);
-        g.setFont(Theme.font(18));
-        Theme.centerText(g, title, x + 138, 376);
-        g.setFont(Theme.font(15));
+    /** Nền sọc chéo trôi chậm. */
+    private void backdrop(Graphics2D g, double clock) {
+        Pixels.fill(g, 0x4A3157, 0, 0, Theme.WIDTH, Theme.HEIGHT);
+        int shift = (int) (clock * 8) % 32;
+        Color stripe = new Color(0x55395F);
+        for (int y = 0; y < Theme.HEIGHT; y += 2) {
+            for (int x = -64 + (y + shift) % 32; x < Theme.WIDTH; x += 32) {
+                Pixels.fill(g, stripe, x, y, 14, 2);
+            }
+        }
+    }
+
+    private void controls(Graphics2D g, int player, int x, String... lines) {
+        Pixels.panel(g, x, 124, 147, 58, Theme.PLAYER_COLORS[player].getRGB(), 0x2A1B2E);
+        Sprites.CHEFS[player].down[0].drawScaled(g, x + 3, 130, 1);
+        PixelFont.draw(g, "NGƯỜI CHƠI " + (player + 1), x + 24, 130, Theme.ACCENT);
         for (int i = 0; i < lines.length; i++) {
-            g.drawString(lines[i], x + 40, 408 + i * 26);
+            PixelFont.draw(g, lines[i], x + 24, 144 + i * 13, Theme.CREAM);
         }
     }
 
     void paintPause(Graphics2D g) {
-        dim(g, 170);
-        g.setColor(Color.WHITE);
-        g.setFont(Theme.font(46));
-        Theme.centerText(g, "TẠM DỪNG", Theme.WIDTH / 2.0, 360);
-        g.setFont(Theme.font(20));
-        Theme.centerText(g, "P / Esc: chơi tiếp      R: chơi lại từ đầu", Theme.WIDTH / 2.0, 410);
+        dim(g, 150);
+        Pixels.panel(g, MID - 90, 100, 180, 84, 0x4A3157, 0x2A1B2E);
+        PixelFont.shadowed(g, "TẠM DỪNG", MID, 114, Theme.ACCENT, 3);
+        PixelFont.centered(g, "P / ESC: CHƠI TIẾP", MID, 148, Theme.CREAM, 1);
+        PixelFont.centered(g, "R: CHƠI LẠI TỪ ĐẦU", MID, 164, Theme.CREAM, 1);
     }
 
-    void paintGameOver(Graphics2D g, ScoreBoard board) {
-        dim(g, 215);
-        double mid = Theme.WIDTH / 2.0;
-        g.setColor(Color.WHITE);
-        g.setFont(Theme.font(48));
-        Theme.centerText(g, "HẾT GIỜ!", mid, 220);
+    void paintGameOver(Graphics2D g, ScoreBoard board, double clock) {
+        dim(g, 170);
+        Pixels.panel(g, MID - 110, 56, 220, 180, 0x4A3157, 0x2A1B2E);
+        PixelFont.shadowed(g, "HẾT GIỜ!", MID, 70, Theme.CREAM, 3);
 
         for (int i = 0; i < 3; i++) {
-            g.setColor(i < board.stars() ? Theme.ACCENT : new Color(0x5A5160));
-            g.fill(star(mid + (i - 1) * 100, 300, 42));
-        }
-
-        g.setColor(Theme.ACCENT);
-        g.setFont(Theme.font(40));
-        Theme.centerText(g, board.getScore() + " điểm", mid, 405);
-        g.setColor(Color.WHITE);
-        g.setFont(Theme.font(20));
-        Theme.centerText(g, "Món đã giao: " + board.getCompleted() + "      Đơn bị lỡ: " + board.getMissed(), mid, 450);
-        Theme.centerText(g, "R: chơi lại      Esc: về màn hình chính", mid, 530);
-    }
-
-    private static Path2D star(double cx, double cy, double radius) {
-        Path2D path = new Path2D.Double();
-        for (int i = 0; i < 10; i++) {
-            double angle = -Math.PI / 2 + i * Math.PI / 5;
-            double r = i % 2 == 0 ? radius : radius * 0.45;
-            double x = cx + Math.cos(angle) * r;
-            double y = cy + Math.sin(angle) * r;
-            if (i == 0) {
-                path.moveTo(x, y);
+            int x = MID - 52 + i * 38;
+            if (i < board.stars()) {
+                int hop = Math.sin(clock * 5 - i) > 0.8 ? 2 : 0;
+                Sprites.STAR.drawScaled(g, x, 102 - hop, 2);
             } else {
-                path.lineTo(x, y);
+                Graphics2D faded = (Graphics2D) g.create();
+                faded.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.25f));
+                Sprites.STAR.drawScaled(faded, x, 102, 2);
+                faded.dispose();
             }
         }
-        path.closePath();
-        return path;
+        PixelFont.shadowed(g, board.getScore() + " ĐIỂM", MID, 142, Theme.ACCENT, 2);
+        PixelFont.centered(g, "MÓN ĐÃ GIAO: " + board.getCompleted(), MID, 170, Theme.CREAM, 1);
+        PixelFont.centered(g, "ĐƠN BỊ LỠ: " + board.getMissed(), MID, 185, Theme.CREAM, 1);
+        PixelFont.centered(g, "R: CHƠI LẠI · ESC: MÀN CHÍNH", MID, 214, Theme.MUTED, 1);
+        Sprites.BANANA_CHEF.drawScaled(g, MID - 106, 142, 2);
     }
 
     private void dim(Graphics2D g, int alpha) {
-        g.setColor(new Color(22, 18, 28, alpha));
-        g.fillRect(0, 0, Theme.WIDTH, Theme.HEIGHT);
+        Pixels.fill(g, new Color(22, 18, 28, alpha), 0, 0, Theme.WIDTH, Theme.HEIGHT);
     }
 }

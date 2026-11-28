@@ -30,6 +30,7 @@ public class Screenshots {
             world.update(0.05); // để vài đơn hàng xuất hiện
         }
         world.getOrders().deliver(world.getOrders().getActive().get(0).getRecipe().ingredients());
+        renderer.attach(world);
 
         put(world, 0, 2, new Ingredient(IngredientType.LETTUCE));
         put(world, 8, 0, chopped(IngredientType.MEAT));
@@ -56,9 +57,15 @@ public class Screenshots {
         PlayerInput chopping = new PlayerInput(false, false, false, false, false, true);
         for (int i = 0; i < 24; i++) {
             world.update(0.05, chopping, PlayerInput.NONE);
+            renderer.update(0.05, world);
         }
         save(renderer, world, Screen.PLAYING, "docs/gameplay.png");
         save(renderer, world, Screen.OVER, "docs/gameover.png");
+        while (world.getTimeLeft() > 12) {
+            world.update(0.05);
+        }
+        renderer.update(5, world); // cho thông báo cũ tan hết
+        save(renderer, world, Screen.PLAYING, "docs/night.png");
     }
 
     private static Ingredient chopped(IngredientType type) {
@@ -74,10 +81,16 @@ public class Screenshots {
     }
 
     private static void save(GameRenderer renderer, GameWorld world, Screen screen, String path) throws IOException {
-        BufferedImage image = new BufferedImage(GameRenderer.WIDTH, GameRenderer.HEIGHT, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = image.createGraphics();
-        renderer.render(g, world, screen, 1.3);
+        BufferedImage frame = new BufferedImage(GameRenderer.WIDTH, GameRenderer.HEIGHT, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = frame.createGraphics();
+        renderer.render(g, world, screen, 0.3);
         g.dispose();
+
+        BufferedImage image = new BufferedImage(GameRenderer.WIDTH * 3, GameRenderer.HEIGHT * 3,
+                BufferedImage.TYPE_INT_RGB);
+        Graphics2D big = image.createGraphics();
+        big.drawImage(frame, 0, 0, image.getWidth(), image.getHeight(), null);
+        big.dispose();
         ImageIO.write(image, "png", new File(path));
         System.out.println("Đã lưu " + path);
     }

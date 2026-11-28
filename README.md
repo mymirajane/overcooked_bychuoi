@@ -1,12 +1,20 @@
 # Overcooked by chuoi
 
-Đồ án cuối kỳ môn OOP: game nấu ăn co-op 2 người chung một bàn phím, viết bằng Java Swing thuần (không cần thư viện hay file ảnh ngoài).
+Đồ án cuối kỳ môn OOP: game nấu ăn co-op 2 người chung một bàn phím, viết bằng Java Swing thuần, đồ họa pixel art (không cần thư viện hay file ảnh ngoài).
 
 ![Màn chơi](docs/gameplay.png)
 
-| Màn tiêu đề | Màn kết thúc |
-|---|---|
-| ![Tiêu đề](docs/title.png) | ![Kết thúc](docs/gameover.png) |
+| Màn tiêu đề | Trời tối cuối ván | Màn kết thúc |
+|---|---|---|
+| ![Tiêu đề](docs/title.png) | ![Buổi tối](docs/night.png) | ![Kết thúc](docs/gameover.png) |
+
+## Đồ họa "Bếp Chuối"
+
+- Sprite và font pixel tiếng Việt viết ngay trong code (`view/Sprites.java`, `view/pixel/`).
+- Khách là gấu, thỏ, ếch, mèo; chờ lâu thì đổi sắc mặt và cáu.
+- Cửa sổ chuyển từ ngày sang hoàng hôn rồi đêm theo đồng hồ ván chơi.
+- Hiệu ứng vụn thái, hơi nước, khói cháy, tim bay khi giao đúng món.
+- Trang trí: biển đèn nhấp nháy, cờ dây, mèo ngủ, chuột chạy ngang, thảm, chậu cây.
 
 ## Cách chạy
 
@@ -56,7 +64,8 @@ src/overcooked/
 │   ├── station/      các loại quầy
 │   └── order/        công thức, đơn hàng, điểm
 ├── input/            bàn phím -> lệnh người chơi
-└── view/             vẽ bằng Java2D, vòng lặp game
+└── view/             vẽ pixel art, hiệu ứng, vòng lặp game
+    └── pixel/        sprite, bảng màu, font tiếng Việt
 ```
 
 ## OOP và Design Patterns (dùng cho báo cáo)
@@ -128,4 +137,4 @@ java -cp out Screenshots
 
 ## Chưa làm
 
-Âm thanh, sprite pixel art, bình chữa cháy, rửa chén, nhiều màn chơi, chơi qua mạng.
+Âm thanh, bình chữa cháy, rửa chén, nhiều màn chơi, chơi qua mạng.
