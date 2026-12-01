@@ -16,6 +16,8 @@
 - Hiệu ứng vụn thái, hơi nước, khói cháy, tim bay khi giao đúng món.
 - Trang trí: biển đèn nhấp nháy, cờ dây, mèo ngủ, chuột chạy ngang, thảm, chậu cây.
 
+Nhóm làm chung: xem [phân công và quy trình Git check-in](docs/PHAN_CONG.md).
+
 ## Cách chạy
 
 Cần JDK 17 trở lên.
