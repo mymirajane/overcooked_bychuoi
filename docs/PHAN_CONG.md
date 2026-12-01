@@ -1,75 +1,53 @@
-# Phân công nhóm và quy trình Git check-in
+# Phân công nhóm và lịch Git check-in
 
 ## 1. Thành viên
 
-| Mã | Tài khoản GitHub | Vai trò |
-|---|---|---|
-| TV1 | `mymirajane` | Trưởng nhóm · lõi game và level |
-| TV2 | `phamdantam0611` | Bếp: nguyên liệu, quầy, đơn hàng |
-| TV3 | _(điền tên, cần mời vào repo)_ | Giao diện, điều khiển, âm thanh |
+| Mã | Tài khoản GitHub | Mảng phụ trách | Thư mục chính (trong `src/overcooked/`) | Trình bày khi bảo vệ |
+|---|---|---|---|---|
+| TV1 | `mymirajane` | Level & Gameplay | `model/` (các file ngoài cùng) | vòng đời ván chơi, Simple Factory, đa hình `Goal` |
+| TV2 | `phamdantam0611` | Bếp & Đơn hàng | `model/item/`, `model/station/`, `model/order/` | State, Composite, Observer |
+| TV3 | _(điền tên, cần mời vào repo)_ | Giao diện & Âm thanh | `view/`, `input/` | Visitor, vòng lặp game, tách model và view |
 
-Ai làm vai nào có thể đổi cho nhau, đổi xong thì sửa bảng này.
+Ai làm mảng nào có thể đổi cho nhau, đổi xong thì sửa bảng này.
 
-Mời thành viên: repo → **Settings** → **Collaborators** → **Add people**.
+## 2. Lịch theo ngày
 
-## 2. Phạm vi của từng người
+Kế hoạch 7 ngày. Tên class và hàm chưa có trong code là đề xuất.
 
-| | TV1 | TV2 | TV3 |
+| Ngày | TV1 (Level & Gameplay) | TV2 (Bếp & Đơn hàng) | TV3 (Giao diện & Âm thanh) | Mục tiêu cuối ngày |
+|---|---|---|---|---|
+| **Ngày 1** | Mời TV3 vào repo. Đọc `GameWorld`, `Player`, `KitchenMap`. Tạo class `Level` (bản đồ, `menu`, `timeLimit`, `orderInterval`, `starScores`). | Chạy `test.bat`. Đọc `Station`, `Ingredient`, `IngredientState`, `OrderManager`. Thêm kiểm thử biên cho quầy và đĩa vào `GameTests`. | Chạy `run.bat`. Đọc `GamePanel`, `GameRenderer`, các `Painter`. Tạo khung `SoundPlayer implements OrderListener`. | Ba máy đều chạy được, mỗi người có commit đầu tiên. |
+| **Ngày 2** | `GameWorld(Level, Random)`. Chuyển `ROUND_SECONDS`, `ORDER_INTERVAL_SECONDS` vào `Level`. `OrderFactory` chọn món theo `menu`. | Phô mai: `IngredientType.CHEESE`, thùng ký tự `K` trong `createStation()`, `Recipe.CHEESE_BURGER`, hình tạm. | `SoundPlayer`: tiếng thái, chín, giao đúng, sai món (tạo bằng `javax.sound`, không cần file). Phím `M` tắt tiếng. | Có `Level`, chơi được món phô mai, có âm thanh. |
+| **Ngày 3** | Interface `Goal`: `describe()`, `isMet()`, `update(GameWorld)`. Code `DeliverCountGoal`, `NoMissedOrderGoal` và kiểm thử. | `Extinguisher extends Item`, `ExtinguisherStation`, thêm `visit(Extinguisher)` vào `ItemVisitor` kèm hình tạm. | Thêm `Screen.LEVEL_SELECT`, xử lý trong `GamePanel.tick()`, chọn level bằng phím. | **Merge lần 1** vào `main`. |
+| **Ngày 4** | `NoBurnGoal`. Cấu hình 3 level: Salad; Salad + Burger; đủ món. Gắn `Goal` vào từng level. | `StoveStation.isOnFire()`: cháy lâu thì bốc lửa. Cầm bình và giữ phím thái để dập (sửa `GameWorld.control()`, báo TV1). | `HudPainter` hiện nhiệm vụ của level. Vẽ sprite phô mai. | Chơi được 3 level có nhiệm vụ. |
+| **Ngày 5** | Bản đồ riêng cho Level 2 và 3. `LevelProgress`: đạt 1 sao thì mở level sau. | Kiểm thử phô mai, lửa, bình chữa cháy; sửa lỗi. | Sprite lửa và bình, hiệu ứng trong `Effects`. Màn chọn hiện khóa/mở, màn kết thúc hiện nhiệm vụ. | **Merge lần 2**, đủ tính năng. |
+| **Ngày 6** | Chơi thử cả 3 level, chỉnh thời gian, điểm, mốc sao. | Viết sơ đồ lớp và phần Design Pattern trong báo cáo; sửa lỗi phần bếp. | Viết hướng dẫn chơi, chụp lại ảnh bằng `tools/Screenshots.java`; sửa lỗi giao diện. | Không còn lỗi làm hỏng ván chơi. |
+| **Ngày 7** | Gộp PR cuối, thử clone mới rồi chạy, đánh tag `v1.0`. | Hoàn thiện báo cáo. | Quay video demo, làm slide. | Cả nhóm tập bảo vệ và nộp bài. |
+
+Rửa chén là việc dự phòng, chỉ làm khi các tính năng trên đã xong.
+
+## 3. Check-in mỗi ngày
+
+Mỗi ô là nhánh và commit chính cần push trong ngày. Làm nhỏ hơn và commit nhiều lần càng tốt.
+
+| Ngày | TV1 | TV2 | TV3 |
 |---|---|---|---|
-| Thư mục chính | `model/` (các file ngoài cùng) | `model/item/`, `model/station/`, `model/order/` | `view/`, `input/` |
-| Đang có sẵn, cần đọc hiểu | `GameWorld`, `Player`, `KitchenMap`, `GameConfig` | State, Composite, Observer, các quầy | `GamePanel`, `GameRenderer`, các `Painter`, `KeyboardInput` |
-| Làm thêm | `Level`, `Goal`, mở khóa level, bản đồ mới | bình chữa cháy, món mới (phô mai), rửa chén | màn chọn level, âm thanh, hình cho tính năng mới |
-| Trình bày khi bảo vệ | vòng đời ván chơi, Simple Factory, đa hình `Goal` | State, Composite, Observer | Visitor, vòng lặp game, tách model và view |
-
-Đường dẫn tính từ `src/overcooked/`.
-
-## 3. Kế hoạch và mốc check-in
-
-Giả định có 4 tuần. Nếu hạn nộp khác thì dời ngày cho khớp. Mỗi dòng là một Pull Request (PR).
-
-### Tuần 1 (01/12 - 07/12): đọc hiểu và thay đổi nhỏ
-
-| Người | Việc | Nhánh | Xong khi |
-|---|---|---|---|
-| TV1 | Tạo class `Level` (bản đồ, thực đơn, thời gian, mốc sao), chuyển ván hiện tại thành Level 1 | `feature/level-class` | chơi như cũ, kiểm thử đạt |
-| TV2 | Thêm kiểm thử cho các trường hợp biên của quầy và đĩa | `test/station-edge-cases` | thêm ít nhất 8 `check` |
-| TV3 | Thêm âm thanh thái, chín, giao món (nghe qua `OrderListener`) | `feature/sound` | có tiếng, tắt được bằng một phím |
-
-### Tuần 2 (08/12 - 14/12): tính năng chính
-
-| Người | Việc | Nhánh | Xong khi |
-|---|---|---|---|
-| TV1 | Interface `Goal` và 3 nhiệm vụ: giao đủ số món, không để cháy, không lỡ khách | `feature/goals` | mỗi `Goal` có kiểm thử |
-| TV2 | Thêm phô mai và món burger phô mai | `feature/cheese` | lấy, thái, lên đĩa, giao được |
-| TV3 | Màn chọn level, hiện nhiệm vụ trên HUD | `feature/level-select` | chọn được level đã mở |
-
-### Tuần 3 (15/12 - 21/12): hoàn thiện nội dung
-
-| Người | Việc | Nhánh | Xong khi |
-|---|---|---|---|
-| TV1 | Bản đồ cho Level 2, 3 và mở khóa khi đạt 1 sao | `feature/level-maps` | chơi liền được 3 level |
-| TV2 | Bếp bốc cháy và quầy bình chữa cháy | `feature/fire` | cháy lan được dập, có kiểm thử |
-| TV3 | Hình pixel cho phô mai, lửa, bình chữa cháy | `feature/sprites-new` | không còn hình tạm |
-
-Rửa chén là việc dự phòng của TV2, chỉ làm khi ba phần trên đã xong.
-
-### Tuần 4 (22/12 - 28/12): chốt bản nộp
-
-| Người | Việc | Nhánh |
-|---|---|---|
-| TV1 | Cân bằng thời gian, điểm, mốc sao; đánh tag `v1.0` | `fix/balance` |
-| TV2 | Sơ đồ lớp và phần Design Pattern trong báo cáo | `docs/report-oop` |
-| TV3 | Ảnh chụp, hướng dẫn chơi, slide demo | `docs/demo` |
-
-Tuần này không thêm tính năng mới, chỉ sửa lỗi.
+| 1 | `feature/level-class`<br>`feat: thêm class Level` | `test/station-edge-cases`<br>`test: thêm trường hợp biên của đĩa` | `feature/sound`<br>`feat: thêm khung SoundPlayer` |
+| 2 | `feature/level-class`<br>`refactor: GameWorld nhận Level` | `feature/cheese`<br>`feat: thêm burger phô mai` | `feature/sound`<br>`feat: thêm âm thanh và phím tắt tiếng` |
+| 3 | `feature/goals`<br>`feat: thêm interface Goal` | `feature/fire`<br>`feat: thêm bình chữa cháy` | `feature/level-select`<br>`feat: thêm màn chọn level` |
+| 4 | `feature/goals`<br>`feat: cấu hình 3 level` | `feature/fire`<br>`feat: bếp bốc cháy và dập lửa` | `feature/goal-hud`<br>`feat: hiện nhiệm vụ trên HUD` |
+| 5 | `feature/level-maps`<br>`feat: bản đồ mới và mở khóa level` | `test/fire-cheese`<br>`test: kiểm thử lửa và phô mai` | `feature/sprites-new`<br>`feat: sprite lửa và bình chữa cháy` |
+| 6 | `fix/balance`<br>`fix: cân bằng 3 level` | `docs/report-oop`<br>`docs: sơ đồ lớp và design pattern` | `docs/guide`<br>`docs: hướng dẫn chơi và ảnh mới` |
+| 7 | tag `v1.0` | `docs/report-oop`<br>`docs: hoàn thiện báo cáo` | `docs/demo`<br>`docs: slide và video demo` |
 
 ## 4. Thứ tự phụ thuộc
 
-- TV1 gộp `Level` trước thì TV3 mới làm được màn chọn level.
-- TV2 thêm nguyên liệu mới sẽ làm `view/` **không biên dịch được** cho tới khi bổ sung nhánh `switch` trong `ItemPainter` (2 chỗ) và `Effects` (1 chỗ). TV2 thêm hình tạm trong cùng PR, TV3 vẽ đẹp sau.
+- TV1 phải xong `Level` (ngày 2) thì TV3 mới làm màn chọn level (ngày 3), nên PR này cần gộp sớm.
+- Thêm nguyên liệu mới sẽ làm `view/` **không biên dịch được** cho tới khi bổ sung nhánh `switch` trong `ItemPainter` (2 chỗ) và `Effects` (1 chỗ). TV2 thêm hình tạm trong cùng PR, TV3 vẽ đẹp sau.
+- Thêm hàm vào `ItemVisitor` cũng phải cài đặt trong `ItemPainter` ngay trong PR đó.
 - Thêm loại quầy mới cần sửa `StationKind`, `KitchenMap.createStation()` và `KitchenPainter.paintStation()`.
 
-File dễ đụng nhau: `KitchenMap`, `GameConfig`, `Recipe`, `Sprites`, `GameTests`, `README.md`. Trước khi sửa, nhắn vào nhóm chat một câu.
+File dễ đụng nhau: `KitchenMap`, `GameWorld`, `Recipe`, `Sprites`, `GameTests`, `README.md`. Trước khi sửa, nhắn vào nhóm chat một câu.
 
 ## 5. Quy trình Git
 
@@ -84,6 +62,8 @@ git config user.email "email gắn với tài khoản GitHub của bạn"
 
 Email phải đúng với tài khoản GitHub, nếu không commit sẽ không được tính cho bạn.
 
+Mời thành viên: repo → **Settings** → **Collaborators** → **Add people**.
+
 ### Mỗi việc một nhánh
 
 ```
@@ -92,7 +72,9 @@ git pull
 git switch -c feature/ten-viec
 ```
 
-### Check-in (làm xong một phần nhỏ chạy được là commit)
+Nếu ngày sau làm tiếp nhánh cũ thì `git switch feature/ten-viec`, không cần `-c`.
+
+### Check-in
 
 ```
 git status
@@ -124,21 +106,21 @@ Sửa các đoạn có `<<<<<<<`, chạy lại kiểm thử, rồi `git add` và
 
 Dạng `loại: mô tả ngắn`.
 
-| Loại | Dùng khi | Ví dụ |
-|---|---|---|
-| `feat` | thêm tính năng | `feat: thêm quầy bình chữa cháy` |
-| `fix` | sửa lỗi | `fix: đĩa trống không giao được` |
-| `test` | thêm, sửa kiểm thử | `test: kiểm tra thịt cháy trên bếp` |
-| `docs` | tài liệu | `docs: cập nhật sơ đồ lớp` |
-| `refactor` | chỉnh code, không đổi hành vi | `refactor: tách hằng số level` |
+| Loại | Dùng khi |
+|---|---|
+| `feat` | thêm tính năng |
+| `fix` | sửa lỗi |
+| `test` | thêm, sửa kiểm thử |
+| `docs` | tài liệu |
+| `refactor` | chỉnh code, không đổi hành vi |
 
 ## 7. Quy tắc chung
 
 - Không push thẳng vào `main`.
-- Mỗi người ít nhất 2 buổi check-in mỗi tuần; dừng làm là push, kể cả việc còn dở (trên nhánh riêng).
+- Ngày nào làm cũng push, kể cả việc còn dở (trên nhánh riêng).
 - Mỗi người commit bằng tài khoản của chính mình. Không commit hộ, không sửa ngày commit.
 - PR nhỏ, mỗi PR một việc.
-- Họp 15 phút mỗi tuần: đã xong gì, sắp làm gì, đang kẹt gì.
+- Mỗi ngày báo ngắn trong nhóm chat: đã xong gì, sắp làm gì, đang kẹt gì.
 
 ## 8. Xem đóng góp của từng người
 
